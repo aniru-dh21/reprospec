@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "reprospec"
+dynamic = ["version"]
+description = "Explain why your ML model gives different results on two machines."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Ramachandra Anirudh Vemulapalli" }]
+keywords = ["machine-learning", "reproducibility", "pytorch", "cuda", "mps", "environment"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# No runtime dependencies on purpose: part of reprospec runs inside the user's
+# ML environment, and it must not require or install anything there.
+dependencies = []
+
+[project.scripts]
+reprospec = "reprospec.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/aniru-dh21/reprospec"
+Issues = "https://github.com/aniru-dh21/reprospec/issues"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.hatch.version]
+path = "src/reprospec/__init__.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
