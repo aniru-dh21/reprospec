@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "captured_at": "2026-10-24T14:30:00Z",
+  "tool": {
+    "name": "reprospec",
+    "version": "0.1.0"
+  },
+  "host": {
+    "os": {
+      "name": "Ubuntu",
+      "version": "22.04",
+      "kernel": "5.15.0-101-generic"
+    },
+    "arch": "x86_64",
+    "cpu": {
+      "model": "AMD EPYC 7742 64-Core Processor",
+      "physical_cores": 64,
+      "logical_cores": 128
+    },
+    "libc": {
+      "name": "glibc",
+      "version": "2.35"
+    }
+  },
+  "accelerator": {
+    "backend": "cuda",
+    "devices": [
+      {
+        "name": "NVIDIA A100-SXM4-80GB",
+        "memory_mb": 81920,
+        "compute_capability": "8.0"
+      }
+    ],
+    "versions": {
+      "cuda": "12.4",
+      "cudnn": "9.1.0",
+      "driver": "550.54.15"
+    }
+  },
+  "python": {
+    "executable": "/opt/venv/bin/python",
+    "version": "3.12.7",
+    "implementation": "CPython",
+    "arch": "x86_64",
+    "packages": [
+      {
+        "name": "numpy",
+        "version": "1.26.4"
+      },
+      {
+        "name": "scikit-learn",
+        "version": "1.5.2"
+      },
+      {
+        "name": "torch",
+        "version": "2.5.1+cu124"
+      }
+    ]
+  },
+  "frameworks": {
+    "numpy": {
+      "version": "1.26.4",
+      "build": {
+        "blas": "openblas"
+      },
+      "determinism": {}
+    },
+    "torch": {
+      "version": "2.5.1+cu124",
+      "build": {
+        "cuda": "12.4",
+        "cudnn": "90100"
+      },
+      "determinism": {
+        "cudnn_benchmark": "false",
+        "cudnn_deterministic": "true",
+        "deterministic_algorithms": "true",
+        "tf32_cudnn": "false",
+        "tf32_matmul": "false"
+      }
+    }
+  },
+  "env": {
+    "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    "OMP_NUM_THREADS": "8",
+    "PYTHONHASHSEED": "0"
+  }
+}

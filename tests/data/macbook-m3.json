@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "captured_at": "2026-10-25T09:00:00Z",
+  "tool": {
+    "name": "reprospec",
+    "version": "0.1.0"
+  },
+  "host": {
+    "os": {
+      "name": "macOS",
+      "version": "15.1",
+      "kernel": "24.1.0"
+    },
+    "arch": "arm64",
+    "cpu": {
+      "model": "Apple M3 Pro",
+      "physical_cores": 12,
+      "logical_cores": 12
+    },
+    "libc": {
+      "name": "",
+      "version": ""
+    }
+  },
+  "accelerator": {
+    "backend": "mps",
+    "devices": [
+      {
+        "name": "Apple M3 Pro",
+        "memory_mb": 36864,
+        "compute_capability": ""
+      }
+    ],
+    "versions": {
+      "macos": "15.1",
+      "metal": "3.2"
+    }
+  },
+  "python": {
+    "executable": "/Users/dev/project/.venv/bin/python",
+    "version": "3.12.7",
+    "implementation": "CPython",
+    "arch": "arm64",
+    "packages": [
+      {
+        "name": "numpy",
+        "version": "2.1.2"
+      },
+      {
+        "name": "scikit-learn",
+        "version": "1.5.2"
+      },
+      {
+        "name": "torch",
+        "version": "2.5.1"
+      }
+    ]
+  },
+  "frameworks": {
+    "numpy": {
+      "version": "2.1.2",
+      "build": {
+        "blas": "accelerate"
+      },
+      "determinism": {}
+    },
+    "torch": {
+      "version": "2.5.1",
+      "build": {
+        "cuda": "none"
+      },
+      "determinism": {
+        "deterministic_algorithms": "false",
+        "mps_available": "true"
+      }
+    }
+  },
+  "env": {
+    "PYTHONHASHSEED": "0",
+    "PYTORCH_ENABLE_MPS_FALLBACK": "1"
+  }
+}

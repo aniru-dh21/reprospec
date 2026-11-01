@@ -8,13 +8,17 @@ to git and read them by hand, the file format follows three rules:
 2. Lists and maps are sorted, so the same environment always produces a
    byte-identical file.
 3. The file carries a schema version. Readers reject newer major versions and
-   ignore unknown fields,so minor additions stay backward compatible.
+   ignore unknown fields, so minor additions stay backward compatible.
 
-Only the standard is used, and the code supports Python 3.9.
+Only the standard library is used, and the code supports Python 3.9.
 """
 
+from __future__ import annotations
+
+import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any
 
 # "MAJOR.MINOR". Bump MINOR for added optional fields (old readers can still
@@ -87,7 +91,7 @@ class Device:
 class Accelerator:
     backend: str = "cpu"  # one of BACKENDS
     devices: list[Device] = field(default_factory=list)
-    # Backend-specific versions. CUDA: driver, cuda, cudnn, MPS: macos, metal
+    # Backend-specific versions. CUDA: driver, cuda, cudnn. MPS: macos, metal.
     versions: dict[str, str] = field(default_factory=dict)
 
 
@@ -116,7 +120,7 @@ class Framework:
     """A numerically relevant library: torch, tensorflow, jax, numpy, ..."""
 
     version: str = ""
-    # How the library was build: CUDA it was compiled against, BLAS it links.
+    # How the library was built: CUDA it was compiled against, BLAS it links.
     build: dict[str, str] = field(default_factory=dict)
     # Runtime settings that affect determinism: cudnn_benchmark, tf32, ...
     determinism: dict[str, str] = field(default_factory=dict)
@@ -134,6 +138,118 @@ class Manifest:
     # Only environment variables that can change numerical results.
     env: dict[str, str] = field(default_factory=dict)
 
+    # --- serialization ----------------------------------------------------
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a plain dict in canonical (sorted, stable) form."""
+        data = asdict(self)
+        data["accelerator"]["devices"].sort(
+            key=lambda d: (d["name"], d["compute_capability"], d["memory_mb"])
+        )
+        data["accelerator"]["versions"] = _sorted(data["accelerator"]["versions"])
+        data["python"]["packages"].sort(key=lambda p: (p["name"], p["version"]))
+        data["frameworks"] = {
+            name: {
+                "version": fw["version"],
+                "build": _sorted(fw["build"]),
+                "determinism": _sorted(fw["determinism"]),
+            }
+            for name, fw in sorted(data["frameworks"].items())
+        }
+        data["env"] = _sorted(data["env"])
+        return data
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), indent=2, ensure_ascii=False) + "\n"
+
+    def save(self, path: str | Path) -> None:
+        Path(path).write_text(self.to_json(), encoding="utf-8")
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Manifest:
+        if not isinstance(data, dict):
+            raise ManifestError("manifest must be a JSON object")
+        _check_version(data.get("schema_version"))
+
+        host = _obj(data, "host")
+        acc = _obj(data, "accelerator")
+        py = _obj(data, "python")
+
+        backend = _str(acc, "backend") or "cpu"
+        if backend not in BACKENDS:
+            raise ManifestError(
+                f"unknown accelerator backend {backend!r} (expected one of {', '.join(BACKENDS)})"
+            )
+
+        return cls(
+            schema_version=_str(data, "schema_version"),
+            captured_at=_str(data, "captured_at"),
+            tool=Tool(**_fields(_obj(data, "tool"), Tool)),
+            host=Host(
+                os=OSInfo(**_fields(_obj(host, "os"), OSInfo)),
+                arch=_str(host, "arch"),
+                cpu=CPU(**_fields(_obj(host, "cpu"), CPU)),
+                libc=Libc(**_fields(_obj(host, "libc"), Libc)),
+            ),
+            accelerator=Accelerator(
+                backend=backend,
+                devices=[Device(**_fields(d, Device)) for d in _list(acc, "devices")],
+                versions=_str_map(acc, "versions"),
+            ),
+            python=Python(
+                executable=_str(py, "executable"),
+                version=_str(py, "version"),
+                implementation=_str(py, "implementation"),
+                arch=_str(py, "arch"),
+                packages=[
+                    Package(name=_str(p, "name"), version=_str(p, "version"))
+                    for p in _list(py, "packages")
+                ],
+            ),
+            frameworks={
+                name: Framework(
+                    version=_str(fw, "version"),
+                    build=_str_map(fw, "build"),
+                    determinism=_str_map(fw, "determinism"),
+                )
+                for name, fw in _obj(data, "frameworks").items()
+            },
+            env=_str_map(data, "env"),
+        )
+
+    @classmethod
+    def from_json(cls, text: str) -> Manifest:
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as e:
+            raise ManifestError(f"not valid JSON: {e}") from e
+        return cls.from_dict(data)
+
+    @classmethod
+    def load(cls, path: str | Path) -> Manifest:
+        path = Path(path)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as e:
+            raise ManifestError(f"{path}: {e.strerror or e}") from e
+        try:
+            return cls.from_json(text)
+        except ManifestError as e:
+            raise ManifestError(f"{path}: {e}") from e
+
+    # --- convenience ------------------------------------------------------
+
+    def package_versions(self) -> dict[str, str]:
+        """Map of normalized package name to version."""
+        return {p.name: p.version for p in self.python.packages}
+
+    @property
+    def is_rosetta(self) -> bool | None:
+        """True if an x86_64 Python runs on an arm64 Mac. None if unknown."""
+        if self.host.os.name != "macOS" or not self.host.arch or not self.python.arch:
+            return None
+        return self.host.arch == "arm64" and self.python.arch == "x86_64"
+
 
 # --- helpers --------------------------------------------------------------
 
@@ -150,3 +266,51 @@ def _check_version(version: Any) -> None:
             f"schema_version {version} is newer than this reprospec supports "
             f"({SCHEMA_VERSION}); upgrade reprospec to read it"
         )
+
+
+def _sorted(d: dict[str, Any]) -> dict[str, Any]:
+    return dict(sorted(d.items()))
+
+
+def _obj(data: dict[str, Any], key: str) -> dict[str, Any]:
+    value = data.get(key) or {}
+    if not isinstance(value, dict):
+        raise ManifestError(f"{key!r} must be an object")
+    return value
+
+
+def _list(data: dict[str, Any], key: str) -> list[Any]:
+    value = data.get(key) or []
+    if not isinstance(value, list):
+        raise ManifestError(f"{key!r} must be a list")
+    return value
+
+
+def _str(data: dict[str, Any], key: str) -> str:
+    value = data.get(key)
+    return "" if value is None else str(value)
+
+
+def _str_map(data: dict[str, Any], key: str) -> dict[str, str]:
+    return {str(k): "" if v is None else str(v) for k, v in _obj(data, key).items()}
+
+
+def _fields(data: dict[str, Any], cls: type) -> dict[str, Any]:
+    """Keep only keys the dataclass knows, so newer files with extra fields
+    still load."""
+    known = cls.__dataclass_fields__  # type: ignore[attr-defined]
+    out: dict[str, Any] = {}
+    for key, value in data.items():
+        if key not in known:
+            continue
+        if known[key].type in ("int", int):
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                raise ManifestError(f"{key!r} must be an integer") from None
+        elif value is None:
+            value = ""
+        else:
+            value = str(value)
+        out[key] = value
+    return out
