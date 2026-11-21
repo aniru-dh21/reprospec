@@ -34,7 +34,7 @@ Homepage = "https://github.com/aniru-dh21/reprospec"
 Issues = "https://github.com/aniru-dh21/reprospec/issues"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "numpy"]
 
 [tool.hatch.version]
 path = "src/reprospec/__init__.py"
