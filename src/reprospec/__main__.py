@@ -1,6 +1,4 @@
-"""
-Allow `python -m reprospec`.
-"""
+"""Allow `python -m reprospec`."""
 
 from reprospec.cli import main
 

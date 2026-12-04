@@ -17,16 +17,28 @@ from .fakes import FakeSystem
 MAC_HOST = Host(os=OSInfo(name="macOS", version="27.0.1"), arch="arm64", cpu=CPU(model="Apple M1"))
 SIXTEEN_GB = str(16 * 1024**3)
 
-# The shape of `system_profiler SPDisplaysDataType -json` on an M1 MacBook Air.
+# Real `system_profiler SPDisplaysDataType -json` output from an M1 MacBook Air
+# on macOS 27, with the display's identifying details removed. Note that
+# "_name" is an internal key ("kHW_AppleM1Item"), not the GPU's name: the
+# probe must read "sppci_model".
 M1_PROFILE = {
     "SPDisplaysDataType": [
         {
-            "_name": "Apple M1",
-            "sppci_model": "Apple M1",
-            "sppci_cores": "8",
+            "_name": "kHW_AppleM1Item",
+            "spdisplays_mtlgpufamilysupport": "spdisplays_metal4",
+            "spdisplays_ndrvs": [
+                {
+                    "_name": "Color LCD",
+                    "_spdisplays_pixels": "2880 x 1800",
+                    "spdisplays_connection_type": "spdisplays_internal",
+                    "spdisplays_main": "spdisplays_yes",
+                }
+            ],
             "spdisplays_vendor": "sppci_vendor_Apple",
-            "spdisplays_mtlgpufamilysupport": "spdisplays_metal3",
+            "sppci_bus": "spdisplays_builtin",
+            "sppci_cores": "7",
             "sppci_device_type": "spdisplays_gpu",
+            "sppci_model": "Apple M1",
         }
     ]
 }
@@ -65,7 +77,7 @@ def test_apple_silicon():
     assert [(d.name, d.memory_mb, d.compute_capability) for d in acc.devices] == [
         ("Apple M1", 16384, "")
     ]
-    assert acc.versions == {"macos": "27.0.1", "metal": "3"}
+    assert acc.versions == {"macos": "27.0.1", "metal": "4"}
 
 
 def test_apple_silicon_without_system_profiler_uses_chip_name():

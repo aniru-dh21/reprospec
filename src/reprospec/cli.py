@@ -1,7 +1,7 @@
-"""
-Command-line entry point.
+"""Command-line entry point.
 
-Subcommands are registered here and implemented in their own modules.
+Each command lives in its own module, which provides `add_parser` to register
+its arguments and a handler that returns the exit code.
 """
 
 from __future__ import annotations
@@ -11,12 +11,13 @@ import platform
 import sys
 from collections.abc import Sequence
 
-from reprospec import __version__
+from reprospec import __version__, capture
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="reprospec", description="Capture, compare, and lint ML environments."
+        prog="reprospec",
+        description="Capture, compare, and lint ML environments.",
     )
     parser.add_argument(
         "--version",
@@ -24,7 +25,8 @@ def build_parser() -> argparse.ArgumentParser:
         version=f"reprospec {__version__} (Python {platform.python_version()}, "
         f"{platform.system()} {platform.machine()})",
     )
-    parser.add_subparsers(dest="command", metavar="<command>")
+    subparsers = parser.add_subparsers(dest="command", metavar="<command>")
+    capture.add_parser(subparsers)
     return parser
 
 
@@ -35,6 +37,4 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return 2
-
-    parser.error(f"unknown command {args.command!r}")
-    return 2  # unreachable; parser.error exits
+    return args.handler(args)
