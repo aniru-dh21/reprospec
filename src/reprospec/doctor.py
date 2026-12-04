@@ -215,13 +215,18 @@ def _environment(m: Manifest) -> Iterator[Issue]:
             "export PYTHONHASHSEED=0",
         )
     if not any(var in m.env for var in THREAD_VARS):
-        cores = m.host.cpu.physical_cores or m.host.cpu.logical_cores
+        # Suggest the count PyTorch already uses (on Apple Silicon that's the
+        # performance cores only), so pinning locks in today's behavior.
+        torch = _working_torch(m)
+        threads = torch.determinism.get("num_threads", "") if torch else ""
+        if not threads.isdigit():
+            threads = str(m.host.cpu.physical_cores or m.host.cpu.logical_cores or 4)
         yield Issue(
             Severity.INFO,
             "threads-unpinned",
             "Thread counts follow the number of cores, so the same code can sum in a "
             "different order on another machine.",
-            f"export OMP_NUM_THREADS={cores or 4}  (or any fixed number)",
+            f"export OMP_NUM_THREADS={threads}  (or any fixed number)",
         )
 
 

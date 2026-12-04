@@ -170,6 +170,19 @@ def test_pythonhashseed_and_threads():
     assert not ids(m) & {"pythonhashseed", "threads-unpinned"}
 
 
+def test_thread_suggestion_matches_what_pytorch_uses():
+    """On an M1, PyTorch uses 4 threads (performance cores), not all 8 cores."""
+    m = mac()
+    m.host.cpu.physical_cores = 8
+    m.frameworks["torch"].determinism["num_threads"] = "4"
+    issue = next(i for i in check(m) if i.id == "threads-unpinned")
+    assert issue.fix.startswith("export OMP_NUM_THREADS=4 ")
+
+    del m.frameworks["torch"]  # without PyTorch, fall back to the core count
+    issue = next(i for i in check(m) if i.id == "threads-unpinned")
+    assert issue.fix.startswith("export OMP_NUM_THREADS=8 ")
+
+
 def test_ignore_skips_checks():
     m = Manifest.load(MAC)
     assert "mps-fallback" not in {i.id for i in check(m, frozenset({"mps-fallback"}))}
