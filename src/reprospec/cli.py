@@ -11,7 +11,7 @@ import platform
 import sys
 from collections.abc import Sequence
 
-from reprospec import __version__, capture, diff
+from reprospec import __version__, capture, diff, doctor
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
     capture.add_parser(subparsers)
     diff.add_parser(subparsers)
+    doctor.add_parser(subparsers)
     return parser
 
 
