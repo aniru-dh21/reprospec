@@ -11,4 +11,8 @@ First release.
 
 ## 0.1.1
 
-Fix the author name; the release workflow now handles releases created on GitHub.
+- Fix the author name in the package details.
+- `doctor` now suggests the thread count PyTorch actually uses when pinning
+  OMP_NUM_THREADS (on Apple Silicon, the performance cores only).
+- The release workflow attaches files to a GitHub release that was created on
+  github.com, instead of failing.
