@@ -5,14 +5,35 @@ from pathlib import Path
 
 import pytest
 
+import reprospec.capture as capture_module
 from reprospec import __version__
 from reprospec.capture import capture, summarize, tidy_path
 from reprospec.cli import main
 from reprospec.manifest import Manifest
+from reprospec.probes.system import System
 
 from .fakes import FakeSystem
 
 NOON = datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def fake_machine(monkeypatch):
+    """Use a fake machine for host and accelerator probes.
+
+    The real probes call slow tools like system_profiler (about a second each
+    on a Mac). They have their own tests; test_real_end_to_end below still
+    runs them once through capture.
+    """
+    fake = FakeSystem("linux", machine="x86_64", release="6.8.0", cpu_count=4)
+    monkeypatch.setattr(capture_module, "System", lambda: fake)
+
+
+def test_real_end_to_end():
+    manifest, _ = capture(sys.executable, system=System())
+    assert manifest.host.os.name
+    assert manifest.accelerator.backend in ("cuda", "mps", "rocm", "cpu")
+    assert manifest.python.version
 
 
 # --- assembling the manifest ---------------------------------------------------
@@ -30,7 +51,7 @@ def test_capture_combines_all_probes():
     assert warnings == []
 
 
-def test_two_captures_differ_only_in_timestamp():
+def test_capture_is_repeatable():
     first, _ = capture(sys.executable, now=NOON)
     second, _ = capture(sys.executable, now=NOON)
     assert first.to_json() == second.to_json()
