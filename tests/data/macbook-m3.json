@@ -33,7 +33,7 @@
     ],
     "versions": {
       "macos": "15.1",
-      "metal": "3.2"
+      "metal": "3"
     }
   },
   "python": {

@@ -156,6 +156,7 @@ def test_real_numpy_math_library_detected():
     numpy = probe_python_env(sys.executable).frameworks["numpy"]
     assert numpy.version
     assert numpy.build.get("blas"), numpy.build
+    assert "unknown" not in numpy.build.values(), numpy.build
     print(f"numpy {numpy.version} uses {numpy.build['blas']}")
 
 

@@ -141,8 +141,10 @@ def probe_numpy():
             info = deps.get(lib) or {}
             if info.get("name"):
                 build[lib] = str(info["name"]).lower()
-            if info.get("version"):
-                build[lib + "_version"] = str(info["version"])
+            # Accelerate reports its version as the literal string "unknown".
+            version = str(info.get("version") or "")
+            if version and version.lower() != "unknown":
+                build[lib + "_version"] = version
         simd = (config.get("SIMD Extensions") or {}).get("found")
         if simd:
             build["simd"] = ",".join(sorted(str(s) for s in simd))
