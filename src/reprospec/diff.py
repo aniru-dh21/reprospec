@@ -178,6 +178,7 @@ def compare(ref: Manifest, test: Manifest) -> list[Finding]:
     _frameworks(ref, test, add)
     _packages(ref, test, add)
     _env(ref, test, add)
+    _run(ref, test, add)
     return sorted(found, key=lambda f: (-f.impact, f.field))
 
 
@@ -336,6 +337,8 @@ def _frameworks(ref: Manifest, test: Manifest, add) -> None:
             fb.version,
             _version_note(fa.version, fb.version),
         )
+        if not (ref.inspected(name) and test.inspected(name)):
+            continue  # a script that never imported it: no settings to compare
         for key in sorted(set(fa.build) | set(fb.build)):
             impact, note = _build_rule(name, key)
             add(
@@ -399,6 +402,57 @@ def _env(ref: Manifest, test: Manifest, add) -> None:
             test.env.get(var, UNSET),
             _ENV_SPECIFIC_NOTES.get(var, _ENV_NOTES[impact]),
         )
+
+
+def _run(ref: Manifest, test: Manifest, add) -> None:
+    a, b = ref.run, test.run
+    if a.mode != b.mode:
+        add(
+            Impact.MEDIUM,
+            "run.mode",
+            a.mode or "capture",
+            b.mode or "capture",
+            "One is a record from inside a script, the other a capture from outside: "
+            "framework settings show the script's values in one and import defaults in the other.",
+        )
+    if not (ref.is_runtime and test.is_runtime):
+        return  # only runtime records have run details to compare
+
+    add(Impact.HIGH, "run.git_commit", a.git_commit, b.git_commit, "Different code.")
+    add(
+        Impact.MEDIUM,
+        "run.git_dirty",
+        a.git_dirty,
+        b.git_dirty,
+        "One run had uncommitted changes, so its code may differ from the commit.",
+    )
+    for key in sorted(set(a.seeds) | set(b.seeds)):
+        add(
+            Impact.HIGH,
+            f"run.seeds.{key}",
+            a.seeds.get(key, UNSET),
+            b.seeds.get(key, UNSET),
+            "Different random seed: initial weights, shuffling and dropout differ.",
+        )
+    for path in sorted(set(a.data) | set(b.data)):
+        both = path in a.data and path in b.data
+        add(
+            Impact.CRITICAL if both else Impact.MEDIUM,
+            f"run.data.{path}",
+            _short_hash(a.data.get(path, ABSENT)),
+            _short_hash(b.data.get(path, ABSENT)),
+            "Different data." if both else "Data fingerprinted in only one run.",
+        )
+    add(Impact.LOW, "run.script", a.script, b.script, "")
+    for key in sorted(set(a.notes) | set(b.notes)):
+        add(Impact.LOW, f"run.notes.{key}", a.notes.get(key, ABSENT), b.notes.get(key, ABSENT), "")
+
+
+def _short_hash(value: str) -> str:
+    """sha256:abc...xyz -> sha256:abc123def456 (enough to tell them apart)."""
+    if value.startswith("sha256:"):
+        return value[:19]
+    return value
 
 
 # --- small helpers ------------------------------------------------------------------

@@ -75,6 +75,8 @@ def _rosetta(m: Manifest) -> Iterator[Issue]:
 
 def _broken_frameworks(m: Manifest) -> Iterator[Issue]:
     for name, fw in sorted(m.frameworks.items()):
+        if name in m.run.not_imported:
+            continue  # the script didn't use it; nothing was inspected on purpose
         if not fw.build and not fw.determinism and name != "numpy":
             yield Issue(
                 Severity.ERROR,
@@ -182,27 +184,56 @@ def _cuda(m: Manifest) -> Iterator[Issue]:
 
 
 def _determinism(m: Manifest) -> Iterator[Issue]:
+    # A capture sees import-time defaults, which a script may change: INFO.
+    # A runtime record sees what the script actually uses: WARNING.
+    severity = Severity.WARNING if m.is_runtime else Severity.INFO
     torch = _working_torch(m)
     gpu = m.accelerator.backend in ("cuda", "mps", "rocm")
     if torch is not None and gpu and torch.determinism.get("deterministic_algorithms") == "false":
         yield Issue(
-            Severity.INFO,
+            severity,
             "deterministic-algorithms",
-            "PyTorch doesn't enforce deterministic algorithms by default, so some GPU "
-            "ops can give slightly different results on every run.",
+            (
+                "Your script doesn't enforce deterministic algorithms"
+                if m.is_runtime
+                else "PyTorch doesn't enforce deterministic algorithms by default"
+            )
+            + ", so some GPU ops can give slightly different results on every run.",
             "Call torch.use_deterministic_algorithms(True) at the start of your script.",
         )
-    tf = m.frameworks.get("tensorflow")
+    tf = m.frameworks.get("tensorflow") if m.inspected("tensorflow") else None
     if (
         tf is not None
         and m.accelerator.backend == "cuda"
         and tf.determinism.get("op_determinism") == "false"
     ):
         yield Issue(
-            Severity.INFO,
+            severity,
             "tf-op-determinism",
-            "TensorFlow op determinism is off by default.",
+            "TensorFlow op determinism is off"
+            + (" in your script." if m.is_runtime else " by default."),
             "Call tf.config.experimental.enable_op_determinism() at the start of your script.",
+        )
+
+
+def _run_details(m: Manifest) -> Iterator[Issue]:
+    if not m.is_runtime:
+        return
+    if "seed" not in m.run.seeds:
+        yield Issue(
+            Severity.INFO,
+            "no-seed",
+            "No seed was recorded for this run, so it can't be repeated exactly.",
+            "Call reprospec.seed_everything(42) after your imports, or pass "
+            "record(seed=...) if you seed some other way.",
+        )
+    if m.run.git_dirty == "true":
+        yield Issue(
+            Severity.INFO,
+            "uncommitted-changes",
+            "The code had uncommitted changes, so the recorded commit doesn't fully "
+            "describe what ran.",
+            "Commit before important runs.",
         )
 
 
@@ -230,7 +261,7 @@ def _environment(m: Manifest) -> Iterator[Issue]:
         )
 
 
-_RULES = (_rosetta, _broken_frameworks, _mps, _cuda, _determinism, _environment)
+_RULES = (_rosetta, _broken_frameworks, _mps, _cuda, _determinism, _environment, _run_details)
 
 
 # --- helpers ------------------------------------------------------------------------
@@ -239,7 +270,7 @@ _RULES = (_rosetta, _broken_frameworks, _mps, _cuda, _determinism, _environment)
 def _working_torch(m: Manifest) -> Framework | None:
     """The torch framework, if it was inspected successfully."""
     torch = m.frameworks.get("torch")
-    if torch is None or (not torch.build and not torch.determinism):
+    if not m.inspected("torch") or torch is None or (not torch.build and not torch.determinism):
         return None
     return torch
 

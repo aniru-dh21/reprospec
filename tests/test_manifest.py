@@ -193,3 +193,38 @@ def _python_with(names):
     from reprospec.manifest import Python
 
     return Python(packages=[Package(n, "1.0") for n in names])
+
+
+# --- the run section (schema 1.1) -------------------------------------------------
+
+
+def test_plain_manifest_has_no_run_section():
+    assert "run" not in json.loads(Manifest().to_json())
+
+
+def test_run_section_round_trips_sorted():
+    from reprospec.manifest import Run
+
+    m = Manifest(
+        run=Run(
+            mode="runtime",
+            git_commit="abc",
+            seeds={"torch": "1", "seed": "42"},
+            data={"b.csv": "sha256:2", "a.csv": "sha256:1"},
+            not_imported=["tensorflow", "jax"],
+        )
+    )
+    data = json.loads(m.to_json())
+    assert list(data)[-1] == "run"
+    assert list(data["run"]["seeds"]) == ["seed", "torch"]
+    assert list(data["run"]["data"]) == ["a.csv", "b.csv"]
+    assert data["run"]["not_imported"] == ["jax", "tensorflow"]
+    assert Manifest.from_json(m.to_json()).run == Manifest.from_dict(data).run
+    assert Manifest.from_json(m.to_json()).is_runtime
+
+
+def test_schema_1_0_files_still_load():
+    m = Manifest.load(DATA / "macbook-m3.json")
+    assert m.schema_version == "1.0"
+    assert not m.is_runtime
+    assert m.inspected("torch")

@@ -5,7 +5,7 @@ import pytest
 
 from reprospec.cli import main
 from reprospec.diff import ENV_IMPACT, Impact, compare, format_json, format_text
-from reprospec.manifest import Device, Framework, Manifest, Package
+from reprospec.manifest import Device, Framework, Manifest, Package, Run
 from reprospec.probes import _inside
 
 DATA = Path(__file__).parent / "data"
@@ -311,3 +311,67 @@ def test_cli_json(capsys):
 def test_cli_missing_file_is_error_2(tmp_path, capsys):
     assert main(["diff", str(MAC), str(tmp_path / "missing.json")]) == 2
     assert "missing.json" in capsys.readouterr().err
+
+
+# --- runtime records ----------------------------------------------------------------------
+
+
+def runtime(**overrides) -> Manifest:
+    m = mac()
+    m.run = Run(
+        mode="runtime",
+        git_commit="a" * 40,
+        git_dirty="false",
+        seeds={"seed": "42"},
+        data={"data/train.csv": "sha256:" + "1" * 64},
+    )
+    for key, value in overrides.items():
+        setattr(m.run, key, value)
+    return m
+
+
+def test_identical_runtime_records_have_no_findings():
+    assert compare(runtime(), runtime()) == []
+
+
+def test_runtime_vs_capture_is_flagged_once():
+    found = by_field(compare(mac(), runtime()))
+    assert found["run.mode"].impact == Impact.MEDIUM
+    assert (found["run.mode"].reference, found["run.mode"].test) == ("capture", "runtime")
+    assert not any(f.startswith("run.") and f != "run.mode" for f in found)
+
+
+def test_different_data_is_critical():
+    b = runtime(data={"data/train.csv": "sha256:" + "2" * 64})
+    f = by_field(compare(runtime(), b))["run.data.data/train.csv"]
+    assert f.impact == Impact.CRITICAL
+    assert f.reference == "sha256:111111111111"  # shortened for display
+
+
+def test_data_in_only_one_run_is_medium():
+    b = runtime(data={})
+    assert by_field(compare(runtime(), b))["run.data.data/train.csv"].impact == Impact.MEDIUM
+
+
+def test_different_seed_and_commit_are_high():
+    b = runtime(seeds={"seed": "7"}, git_commit="b" * 40)
+    found = by_field(compare(runtime(), b))
+    assert found["run.seeds.seed"].impact == Impact.HIGH
+    assert found["run.git_commit"].impact == Impact.HIGH
+
+
+def test_uncommitted_changes_are_medium():
+    found = by_field(compare(runtime(), runtime(git_dirty="true")))
+    assert found["run.git_dirty"].impact == Impact.MEDIUM
+
+
+def test_not_imported_framework_compares_version_only():
+    a = runtime()
+    b = runtime(not_imported=["torch"])
+    b.frameworks["torch"] = Framework(version="2.5.1")  # what record() stores
+    found = by_field(compare(a, b))
+    assert not any(f.startswith("frameworks.torch") for f in found)
+
+    b.frameworks["torch"].version = "2.6.0"
+    found = by_field(compare(a, b))
+    assert set(f for f in found if f.startswith("frameworks.torch")) == {"frameworks.torch.version"}

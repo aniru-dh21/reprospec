@@ -23,7 +23,7 @@ from typing import Any
 
 # "MAJOR.MINOR". Bump MINOR for added optional fields (old readers can still
 # load the file). Bump MAJOR for anything that changes or removes a field.
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1 added the optional "run" section
 
 # Accelerator backends reprospec knows about.
 BACKENDS = ("cuda", "mps", "rocm", "cpu")
@@ -127,6 +127,25 @@ class Framework:
 
 
 @dataclass
+class Run:
+    """Facts only a running script knows. Present only in records made with
+    reprospec.record(); a plain `capture` leaves it empty and omits it."""
+
+    mode: str = ""  # "runtime" for reprospec.record()
+    script: str = ""  # the script that called record(), home folder as ~
+    git_commit: str = ""
+    git_dirty: str = ""  # "true" if the working tree had uncommitted changes
+    # Seeds: "seed" is the one given to seed_everything() or record(seed=...);
+    # "torch" is torch.initial_seed() if PyTorch was imported.
+    seeds: dict[str, str] = field(default_factory=dict)
+    data: dict[str, str] = field(default_factory=dict)  # path -> sha256
+    # Installed frameworks the script never imported, so their settings
+    # weren't inspected (importing them just to look would be costly).
+    not_imported: list[str] = field(default_factory=list)
+    notes: dict[str, str] = field(default_factory=dict)  # free-form, from the user
+
+
+@dataclass
 class Manifest:
     schema_version: str = SCHEMA_VERSION
     captured_at: str = ""  # ISO 8601, UTC
@@ -137,6 +156,7 @@ class Manifest:
     frameworks: dict[str, Framework] = field(default_factory=dict)
     # Only environment variables that can change numerical results.
     env: dict[str, str] = field(default_factory=dict)
+    run: Run = field(default_factory=Run)
 
     # --- serialization ----------------------------------------------------
 
@@ -157,6 +177,13 @@ class Manifest:
             for name, fw in sorted(data["frameworks"].items())
         }
         data["env"] = _sorted(data["env"])
+        if self.run == Run():
+            del data["run"]  # plain captures stay exactly as they were
+        else:
+            run = data["run"]
+            for key in ("seeds", "data", "notes"):
+                run[key] = _sorted(run[key])
+            run["not_imported"] = sorted(run["not_imported"])
         return data
 
     def to_json(self) -> str:
@@ -215,6 +242,7 @@ class Manifest:
                 for name, fw in _obj(data, "frameworks").items()
             },
             env=_str_map(data, "env"),
+            run=_run(_obj(data, "run")),
         )
 
     @classmethod
@@ -239,6 +267,15 @@ class Manifest:
 
     # --- convenience ------------------------------------------------------
 
+    @property
+    def is_runtime(self) -> bool:
+        """True for records made inside a running script with record()."""
+        return self.run.mode == "runtime"
+
+    def inspected(self, framework: str) -> bool:
+        """False for a framework the script never imported (runtime records)."""
+        return framework in self.frameworks and framework not in self.run.not_imported
+
     def package_versions(self) -> dict[str, str]:
         """Map of normalized package name to version."""
         return {p.name: p.version for p in self.python.packages}
@@ -252,6 +289,20 @@ class Manifest:
 
 
 # --- helpers --------------------------------------------------------------
+
+
+def _run(data: dict[str, Any]) -> Run:
+    not_imported = _list(data, "not_imported")
+    return Run(
+        mode=_str(data, "mode"),
+        script=_str(data, "script"),
+        git_commit=_str(data, "git_commit"),
+        git_dirty=_str(data, "git_dirty"),
+        seeds=_str_map(data, "seeds"),
+        data=_str_map(data, "data"),
+        not_imported=[str(name) for name in not_imported],
+        notes=_str_map(data, "notes"),
+    )
 
 
 def _check_version(version: Any) -> None:

@@ -7,7 +7,7 @@ import pytest
 
 from reprospec.cli import main
 from reprospec.doctor import Severity, check, format_json, format_text
-from reprospec.manifest import Device, Framework, Manifest
+from reprospec.manifest import Device, Framework, Manifest, Run
 
 from .fakes import FakeSystem
 
@@ -260,3 +260,42 @@ def test_cli_checks_this_interpreter(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert out.startswith("Checked: ")
     assert "Summary" in out or "No problems found." in out
+
+
+# --- runtime records ----------------------------------------------------------------------
+
+
+def runtime_mac(**run) -> Manifest:
+    m = mac()
+    m.run = Run(mode="runtime", git_commit="a" * 40, git_dirty="false", seeds={"seed": "42"})
+    for key, value in run.items():
+        setattr(m.run, key, value)
+    return m
+
+
+def test_settings_are_warnings_in_runtime_records():
+    """A capture sees defaults (info); a record sees the script's choice (warning)."""
+    issue = next(i for i in check(mac()) if i.id == "deterministic-algorithms")
+    assert issue.severity == Severity.INFO
+    issue = next(i for i in check(runtime_mac()) if i.id == "deterministic-algorithms")
+    assert issue.severity == Severity.WARNING
+    assert issue.message.startswith("Your script")
+
+
+def test_missing_seed_and_uncommitted_changes():
+    assert not ids(runtime_mac()) & {"no-seed", "uncommitted-changes"}
+    m = runtime_mac(seeds={"torch": "1234"}, git_dirty="true")
+    assert {"no-seed", "uncommitted-changes"} <= ids(m, Severity.INFO)
+
+
+def test_run_checks_only_apply_to_runtime_records():
+    assert not ids(mac()) & {"no-seed", "uncommitted-changes"}
+
+
+def test_framework_the_script_never_imported_is_not_a_failure():
+    m = runtime_mac(not_imported=["torch"])
+    m.frameworks["torch"] = Framework(version="2.5.1")
+    found = ids(m)
+    assert "framework-import-failed" not in found
+    assert "deterministic-algorithms" not in found  # nothing to judge
+    assert "mps-unavailable" not in found
