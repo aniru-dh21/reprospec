@@ -8,6 +8,7 @@ Your model trains fine on your laptop and drifts on the cluster. Same code, same
 
 - **`capture`** records an environment: hardware, GPU (Apple MPS, NVIDIA CUDA, AMD ROCm), Python, packages, PyTorch/TensorFlow/JAX/NumPy build and determinism settings, and the environment variables that change results.
 - **`diff`** compares two captures and ranks every difference by how likely it is to change results, with a one-line reason each.
+- **`record()`** does the same from inside your training script, so it sees the settings your script actually uses, plus the git commit, seeds and a fingerprint of your data.
 - **`doctor`** checks one environment for problems, such as PyTorch not using your GPU or Python running under Rosetta, with a one-line fix each.
 
 It has no dependencies, and it doesn't need to be installed in the environment it inspects.
@@ -121,6 +122,32 @@ Checks for, among others:
 
 Each issue is an error, a warning or info, and has an id you can pass to `--ignore`. Info notes are hidden unless you pass `--all`. Exit code: 1 if anything at or above `--fail-on` (default `error`) is found.
 
+### From inside a script
+
+`capture` inspects an environment from outside, so it sees each framework's settings as they are right after import. To record what your script actually uses, call `record()` from the script. This needs reprospec installed in that environment (`pip install reprospec`; it has no dependencies).
+
+```python
+import torch
+import reprospec
+
+reprospec.seed_everything(42)            # seeds random, NumPy and PyTorch, and remembers the seed
+torch.backends.cudnn.benchmark = False   # ...your setup...
+
+reprospec.record("run.json", data="data/train.csv", notes={"lr": 3e-4})
+```
+
+On top of everything `capture` records, a record includes:
+
+- **The settings your script set**, such as deterministic algorithms, cuDNN benchmark mode and TF32
+- **Seeds:** the one from `seed_everything()` (or `record(seed=...)`), and PyTorch's `torch.initial_seed()`
+- **Code:** the git commit, and whether there were uncommitted changes to tracked files
+- **Data:** a SHA-256 fingerprint of each file or folder passed as `data`. Hashing reads every byte, so it takes about a second per gigabyte.
+- **Notes:** anything you pass as `notes`
+
+Records work with `diff` and `doctor` like any manifest. `diff` treats different data as critical and a different seed or commit as high. `doctor` reports determinism settings as warnings instead of info, because they're your script's choices, not defaults.
+
+Frameworks that are installed but that your script never imported are not imported by `record()` either, because that could be slow or claim GPU memory. Their versions are recorded, but their settings aren't.
+
 ## Platforms
 
 - macOS on Apple Silicon (MPS) and Intel Macs
@@ -130,7 +157,7 @@ Python 3.9 or newer, for both reprospec and the environments it inspects.
 
 ## Limitations
 
-- Framework settings such as `torch.backends.cudnn.benchmark` are recorded as they are right after import. If your training script changes them, the manifest won't show it, which is why `doctor` only reports them as info.
+- `capture` records framework settings such as `torch.backends.cudnn.benchmark` as they are right after import. Use `record()` from your script to see the values it actually uses.
 - For AMD GPUs, only the ROCm version is recorded, not the device details yet.
 - reprospec explains differences; it doesn't recreate environments yet.
 
