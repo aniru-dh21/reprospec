@@ -130,8 +130,8 @@ Each issue is an error, a warning or info, and has an id you can pass to `--igno
 import torch
 import reprospec
 
-reprospec.seed_everything(42)            # seeds random, NumPy and PyTorch, and remembers the seed
-torch.backends.cudnn.benchmark = False   # ...your setup...
+reprospec.seed_everything(42)  # seeds random, NumPy and PyTorch, and remembers the seed
+torch.backends.cudnn.benchmark = False  # ...your setup...
 
 reprospec.record("run.json", data="data/train.csv", notes={"lr": 3e-4})
 ```
