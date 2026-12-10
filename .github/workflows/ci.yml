@@ -34,3 +34,52 @@ jobs:
 
       - name: Test
         run: uv run --python ${{ matrix.python }} pytest -v
+  action:
+    # Runs this repository's GitHub Action (action.yml) the way users will.
+    name: action / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Capture a reference
+        uses: ./
+        with:
+          output: reference.json
+
+      - name: Compare an unchanged environment (must pass)
+        id: same
+        uses: ./
+        with:
+          output: current.json
+          reference: reference.json
+
+      - name: Change a setting that matters
+        run: echo "CUBLAS_WORKSPACE_CONFIG=:4096:8" >> "$GITHUB_ENV"
+
+      - name: Compare the changed environment (must fail)
+        id: changed
+        continue-on-error: true
+        uses: ./
+        with:
+          output: changed.json
+          reference: reference.json
+          fail-on: high
+
+      - name: Check the results
+        env:
+          SAME: ${{ steps.same.outputs.diff }}
+          CHANGED_OUTCOME: ${{ steps.changed.outcome }}
+          CHANGED_DIFF: ${{ steps.changed.outputs.diff }}
+        run: |
+          echo "unchanged: diff=$SAME; changed: outcome=$CHANGED_OUTCOME, diff=$CHANGED_DIFF"
+          test "$SAME" = same
+          test "$CHANGED_OUTCOME" = failure
+          test "$CHANGED_DIFF" = different
