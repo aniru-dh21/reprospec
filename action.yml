@@ -1,0 +1,22 @@
+name: reprospec
+description: Record the job's ML environment, check it for reproducibility problems, and compare it with a reference.
+author: Ramachandra Anirudh Vemulapalli
+branding:
+  icon: git-pull-request
+  color: blue
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      # Inputs are passed as environment variables, never pasted into the
+      # script, so their contents can't run as shell code.
+      env:
+        INPUT_PYTHON: ${{ inputs.python }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_REFERENCE: ${{ inputs.reference }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_DOCTOR: ${{ inputs.doctor }}
+        INPUT_DOCTOR_FAIL_ON: ${{ inputs.doctor-fail-on }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/github-action.sh"
