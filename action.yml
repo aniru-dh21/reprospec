@@ -5,6 +5,14 @@ branding:
   icon: git-pull-request
   color: blue
 
+outputs:
+  manifest:
+    description: Path of the manifest that was written.
+    value: ${{ steps.run.outputs.manifest }}
+  diff:
+    description: Result of the comparison - same, different, or skipped.
+    value: ${{ steps.run.outputs.diff }}
+
 runs:
   using: composite
   steps:
