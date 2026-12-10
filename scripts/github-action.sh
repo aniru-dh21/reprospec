@@ -13,3 +13,17 @@ doctor="${INPUT_DOCTOR:-true}"
 doctor_fail_on="${INPUT_DOCTOR_FAIL_ON:-error}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 outputs="${GITHUB_OUTPUT:-/dev/null}"
+
+case "$fail_on" in critical|high|medium|low|never) ;; *)
+  echo "::error::fail-on must be critical, high, medium, low or never (got '$fail_on')"; exit 2 ;;
+esac
+case "$doctor_fail_on" in error|warning|info|never) ;; *)
+  echo "::error::doctor-fail-on must be error, warning, info or never (got '$doctor_fail_on')"; exit 2 ;;
+esac
+
+# A mistyped reference path should fail before a minute of installing.
+if [ -n "$reference" ] && [ ! -f "$reference" ]; then
+  echo "::error::Reference manifest not found: $reference. Capture one from a known-good run and commit it."
+  echo "diff=skipped" >> "$outputs"
+  exit 2
+fi
