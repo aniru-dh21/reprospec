@@ -5,6 +5,39 @@ branding:
   icon: git-pull-request
   color: blue
 
+inputs:
+  python:
+    description: >-
+      Interpreter to inspect. Default: the active virtualenv or conda env,
+      otherwise python3 on PATH (the one actions/setup-python installs).
+    required: false
+    default: ""
+  output:
+    description: Where to write the manifest.
+    required: false
+    default: reprospec.json
+  reference:
+    description: >-
+      A manifest from a known-good run to compare against. Leave empty to
+      skip the comparison.
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      Lowest difference from the reference that fails the job: critical,
+      high, medium, low or never.
+    required: false
+    default: critical
+  doctor:
+    description: Run `reprospec doctor` on the environment (true or false).
+    required: false
+    default: "true"
+  doctor-fail-on:
+    description: >-
+      Lowest doctor severity that fails the job: error, warning, info or never.
+    required: false
+    default: error
+
 outputs:
   manifest:
     description: Path of the manifest that was written.
