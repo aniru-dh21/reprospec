@@ -27,3 +27,14 @@ if [ -n "$reference" ] && [ ! -f "$reference" ]; then
   echo "diff=skipped" >> "$outputs"
   exit 2
 fi
+
+# Install reprospec from the action's own files into a private virtualenv, so
+# the version always matches the tag the workflow pinned and nothing is added
+# to the environment being inspected.
+echo "::group::Install reprospec"
+venv="${RUNNER_TEMP:-/tmp}/reprospec-action"
+python3 -m venv "$venv"
+"$venv/bin/python" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+"$venv/bin/reprospec" --version
+echo "::endgroup::"
+reprospec="$venv/bin/reprospec"
