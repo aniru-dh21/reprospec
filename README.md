@@ -148,6 +148,46 @@ Records work with `diff` and `doctor` like any manifest. `diff` treats different
 
 Frameworks that are installed but that your script never imported are not imported by `record()` either, because that could be slow or claim GPU memory. Their versions are recorded, but their settings aren't.
 
+### In GitHub Actions
+
+Add a step after installing your dependencies. It records the job's environment, runs `doctor`, and compares the result with a reference manifest from a known-good run:
+
+```yaml
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.12"
+- run: pip install -r requirements.txt
+
+- uses: aniru-dh21/reprospec@v0.2.0
+  with:
+    reference: .reprospec/reference.json
+```
+
+Both reports appear in the run's job summary. The step fails on `doctor` errors and on critical differences from the reference.
+
+To create the reference, run the step once without `reference`, save its manifest, and commit it:
+
+```yaml
+- uses: aniru-dh21/reprospec@v0.2.0
+- uses: actions/upload-artifact@v4
+  with:
+    name: reprospec
+    path: reprospec.json
+```
+
+Download the `reprospec` artifact from that run and commit it as `.reprospec/reference.json`. Capture the reference on the same kind of runner the check will run on: a manifest from your laptop differs from any CI runner in ways that matter.
+
+| Input | Default | |
+|---|---|---|
+| `reference` | (none) | Manifest to compare against; without it, nothing is compared |
+| `fail-on` | `critical` | Lowest difference that fails the job: `critical`, `high`, `medium`, `low` or `never` |
+| `doctor` | `true` | Run `doctor` on the environment |
+| `doctor-fail-on` | `error` | Lowest doctor severity that fails the job: `error`, `warning`, `info` or `never` |
+| `python` | (auto) | Interpreter to inspect; by default the active virtualenv or conda env, otherwise `python3` on PATH |
+| `output` | `reprospec.json` | Where to write the manifest |
+
+Outputs: `manifest` (its path) and `diff` (`same`, `different` or `skipped`). The action installs reprospec from its own tag into a private virtualenv, so it doesn't change the environment it inspects.
+
 ## Platforms
 
 - macOS on Apple Silicon (MPS) and Intel Macs
