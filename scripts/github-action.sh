@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The GitHub Action's logic (see action.yml). Kept in a script so it can be run
-# and tested outside GitHub: set the INPUT_* variables and RUNNER_TEMP
+# and tested outside GitHub: set the INPUT_* variables and RUNNER_TEMP,
 # GITHUB_ACTION_PATH, GITHUB_OUTPUT and GITHUB_STEP_SUMMARY yourself.
 #
 # Written for bash 3.2, the version macOS ships.
@@ -38,3 +38,66 @@ python3 -m venv "$venv"
 "$venv/bin/reprospec" --version
 echo "::endgroup::"
 reprospec="$venv/bin/reprospec"
+
+# Capture. ${INPUT_PYTHON:+...} adds --python only when an interpreter was given.
+"$reprospec" capture ${INPUT_PYTHON:+--python "$INPUT_PYTHON"} -o "$output"
+echo "manifest=$output" >> "$outputs"
+
+failed=0
+{
+  echo "## reprospec"
+  echo
+} >> "$summary"
+
+if [ "$doctor" = "true" ]; then
+  set +e
+  doctor_report="$("$reprospec" doctor --manifest "$output" --all --fail-on "$doctor_fail_on")"
+  doctor_status=$?
+  set -e
+  echo "$doctor_report"
+  {
+    echo "### doctor"
+    echo
+    echo '```text'
+    echo "$doctor_report"
+    echo '```'
+    echo
+  } >> "$summary"
+  if [ "$doctor_status" -ne 0 ]; then
+    echo "::error::reprospec doctor found problems at or above '$doctor_fail_on' (see the job summary)"
+    failed=1
+  fi
+fi
+
+if [ -n "$reference" ]; then
+  set +e
+  diff_report="$("$reprospec" diff "$reference" "$output" --fail-on "$fail_on")"
+  diff_status=$?
+  set -e
+  echo "$diff_report"
+  {
+    echo "### diff against \`$reference\`"
+    echo
+    echo '```text'
+    echo "$diff_report"
+    echo '```'
+  } >> "$summary"
+  if [ "$diff_status" -eq 0 ]; then
+    # Exit 0 can still mean lower-impact differences; report what was found.
+    if echo "$diff_report" | grep -q "^No differences.$"; then
+      echo "diff=same" >> "$outputs"
+    else
+      echo "diff=different" >> "$outputs"
+    fi
+  else
+    echo "diff=different" >> "$outputs"
+    if [ "$diff_status" -eq 1 ]; then
+      echo "::error::The environment differs from $reference at or above '$fail_on' (see the job summary)"
+    fi
+    failed=1
+  fi
+else
+  echo "diff=skipped" >> "$outputs"
+fi
+
+exit "$failed"
