@@ -158,7 +158,7 @@ Frameworks that are installed but that your script never imported are not import
 Add a step after installing your dependencies. It records the job's environment, runs `doctor`, and compares the result with a reference manifest from a known-good run:
 
 ```yaml
-- uses: actions/setup-python@v5
+- uses: actions/setup-python@v7
   with:
     python-version: "3.12"
 - run: pip install -r requirements.txt
@@ -174,7 +174,7 @@ To create the reference, run the step once without `reference`, save its manifes
 
 ```yaml
 - uses: aniru-dh21/reprospec@v0.2.0
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   with:
     name: reprospec
     path: reprospec.json
