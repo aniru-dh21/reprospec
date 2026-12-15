@@ -1,0 +1,18 @@
+# Keeps the GitHub Actions in the workflows, and the dev tools in uv.lock, up to date.
+# Each kind arrives as one grouped pull request a month; CI tests it before merging.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      dev-tools:
+        patterns: ["*"]
