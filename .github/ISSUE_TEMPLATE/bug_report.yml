@@ -1,0 +1,52 @@
+name: Bug report
+description: reprospec crashed, reported something wrong, or missed something it should have read.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please check the [open issues](https://github.com/aniru-dh21/reprospec/issues) first.
+        For a security problem, follow the [security policy](https://github.com/aniru-dh21/reprospec/security/policy) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did reprospec do, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      description: The command you ran and its full output, including any error message.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: reprospec version
+      description: The output of `reprospec --version`.
+      placeholder: reprospec 0.2.0 (Python 3.12.7, Darwin arm64)
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Machine
+      options:
+        - macOS, Apple Silicon
+        - macOS, Intel
+        - Linux, NVIDIA GPU
+        - Linux, AMD GPU
+        - Linux, no GPU
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: manifest
+    attributes:
+      label: Manifest (optional)
+      description: |
+        If you can, attach a manifest of the environment: run `reprospec capture -o env.json` and drag the file here.
+        It lists your hardware, packages and a few environment variables, so look through it before attaching.

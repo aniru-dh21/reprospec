@@ -1,0 +1,47 @@
+name: Suggest a check
+description: Something in an environment changed your results, and reprospec didn't flag it or graded it wrongly.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real cases are the most valuable input this project gets: each one teaches `doctor` or `diff` to recognize a problem for everyone.
+  - type: textarea
+    id: detail
+    attributes:
+      label: What differed?
+      description: The setting, version, variable or hardware detail. For example, "`torch.backends.cudnn.allow_tf32` was on in one run".
+    validations:
+      required: true
+  - type: textarea
+    id: effect
+    attributes:
+      label: How did it change results?
+      description: What you saw, and a link to documentation or a discussion if you have one.
+    validations:
+      required: true
+  - type: dropdown
+    id: command
+    attributes:
+      label: Which command should catch it?
+      options:
+        - doctor (a problem in one environment)
+        - diff (a difference between two environments)
+        - Both
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How serious is it?
+      options:
+        - Results are wrong or the GPU isn't used (doctor error / diff critical)
+        - A known source of run-to-run differences (doctor warning / diff high)
+        - Worth knowing, often fine (doctor info / diff medium or low)
+        - Not sure
+  - type: textarea
+    id: fix
+    attributes:
+      label: How do you fix it?
+      description: The one-line fix you'd suggest to someone who hits it.
