@@ -1,39 +1,39 @@
-# Security policy
+# Changelog
 
-## Supported versions
+## Unreleased
 
-Security fixes go into the latest release. reprospec is young and has no long-term-support branches, so please upgrade to the newest version before reporting.
+- Added a contributing guide, a code of conduct, a security policy, and issue and pull
+  request templates.
+- `diff` and `doctor` replace terminal control characters in values from a manifest, so a
+  crafted manifest can't rewrite what a report shows.
 
-| Version | Supported |
-|---|---|
-| 0.2.x (latest) | Yes |
-| Older | No |
+## 0.2.0
 
-## Reporting a vulnerability
+- New: `reprospec.record()` records the environment from inside a running script, so it
+  sees the framework settings the script actually uses. It also records the git commit
+  (and uncommitted changes), seeds, a SHA-256 fingerprint of data files or folders, and
+  free-form notes.
+- New: `reprospec.seed_everything()` seeds Python's random, NumPy, and PyTorch and
+  TensorFlow if imported, and remembers the seed for `record()`.
+- `diff` compares the new run details: different data is critical; a different seed or
+  commit is high; uncommitted changes are medium.
+- `doctor` reports determinism settings in runtime records as warnings rather than info,
+  and notes runs without a seed or with uncommitted changes.
+- Manifest schema 1.1 adds an optional `run` section. reprospec 0.1 reads 1.1 files and
+  ignores that section; plain captures are unchanged.
 
-**Please don't open a public issue for a security problem.** Report it privately through GitHub instead:
+## 0.1.1
 
-1. Open the repository's [Security tab](https://github.com/aniru-dh21/reprospec/security).
-2. Click **Report a vulnerability**.
+- Fix the author name in the package details.
+- `doctor` now suggests the thread count PyTorch actually uses when pinning
+  OMP_NUM_THREADS (on Apple Silicon, the performance cores only).
+- The release workflow attaches files to a GitHub release that was created on
+  github.com, instead of failing.
 
-Only the maintainer sees the report. Please include what you found, how to reproduce it, and what an attacker could do with it.
+## 0.1.0
 
-reprospec has a single maintainer, working on it in their own time. The aim is to acknowledge a report within 7 days and agree on a fix and a disclosure date with you. You're welcome to be credited in the release notes.
+First release.
 
-## What reprospec does, and what it trusts
-
-Knowing these helps you judge whether something is a vulnerability.
-
-**Inspecting an environment runs code from it.** `reprospec capture` and `reprospec doctor` start the target Python interpreter and import its frameworks (NumPy, PyTorch, TensorFlow, JAX) to read their settings. Importing a package runs its code, and Python also runs `.pth` files in `site-packages` on startup. So only inspect environments you'd trust enough to run `python` in. That is expected behavior, not a vulnerability.
-
-**It runs system tools.** To describe the machine, reprospec runs tools found on your `PATH`: `sysctl`, `sw_vers` and `system_profiler` on macOS; `lscpu`, `nvidia-smi` and `nvcc` on Linux; and `git` for runtime records. It never runs them through a shell.
-
-**Manifests are data.** Manifest files are read with Python's `json` module and are never executed, so `diff` and `doctor` on a manifest from someone else don't run its contents. Values from a manifest are printed with terminal control characters replaced, so a crafted file can't rewrite the report on your screen. If you find a way around either, please report it.
-
-**Manifests can describe your setup.** A manifest records your hardware, packages, framework settings, and the values of a fixed list of environment variables that affect results (thread counts and determinism switches, never secrets). It records your home folder as `~` and stores no hostname. Still, review a manifest before you publish it, for example in a bug report.
-
-**The GitHub Action** runs with your workflow's permissions and doesn't need a token. As with any third-party action, you can pin it to a full commit SHA instead of a tag:
-
-```yaml
-- uses: aniru-dh21/reprospec@<commit-sha>  # v0.2.0
-```
+- `capture` records an ML environment as a JSON manifest: OS, CPU and C library; the GPU backend (Apple MPS, NVIDIA CUDA, AMD ROCm) with device and driver details; the Python interpreter, including Rosetta detection on Apple Silicon; installed packages; PyTorch, TensorFlow, JAX and NumPy build and determinism settings; and the environment variables that affect results. It works on macOS and Linux, needs nothing installed in the inspected environment, and records the home folder as `~`.
+- `diff` compares two manifests and grades each difference as critical, high, medium or low, with a reason. It can print JSON and works as a CI check through its exit code.
+- `doctor` checks one environment for problems such as PyTorch not using the GPU, Python under Rosetta, a CUDA driver too old for PyTorch, MPS fallback to the CPU, and missing determinism settings, each with a fix.

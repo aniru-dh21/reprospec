@@ -1,5 +1,10 @@
 # reprospec
 
+[![CI](https://github.com/aniru-dh21/reprospec/actions/workflows/ci.yml/badge.svg)](https://github.com/aniru-dh21/reprospec/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/reprospec)](https://pypi.org/project/reprospec/)
+[![Python versions](https://img.shields.io/pypi/pyversions/reprospec)](https://pypi.org/project/reprospec/)
+[![License: MIT](https://img.shields.io/pypi/l/reprospec)](https://github.com/aniru-dh21/reprospec/blob/main/LICENSE)
+
 **Find out why your ML model gives different numbers on two machines.**
 
 Your model trains fine on your laptop and drifts on the cluster. Same code, same `requirements.txt`, different results. The cause is usually below the package list: a different GPU backend, a PyTorch build for another CUDA version, TF32 switched on, NumPy using a different math library, or an environment variable nobody remembers setting.
@@ -201,23 +206,18 @@ Python 3.9 or newer, for both reprospec and the environments it inspects.
 - For AMD GPUs, only the ROCm version is recorded, not the device details yet.
 - reprospec explains differences; it doesn't recreate environments yet.
 
-## Development
+## Contributing
 
-Requires [uv](https://docs.astral.sh/uv/).
+Contributions are welcome, especially new `doctor` checks and `diff` grading based on problems you've actually hit. The [contributing guide](https://github.com/aniru-dh21/reprospec/blob/main/CONTRIBUTING.md) covers setup, how the code is organized, and how to add a check. To get started:
 
 ```sh
-uv sync                     # create .venv and install dev tools
-uv run reprospec --version  # run the CLI
-uv run pytest               # run tests
-uv run ruff check .         # lint
-uv run ruff format .        # format
+git clone https://github.com/aniru-dh21/reprospec
+cd reprospec
+uv sync
+uv run pytest
 ```
 
-### Releasing
-
-1. Update the version in `src/reprospec/__init__.py` and add an entry to `CHANGELOG.md`.
-2. Optional rehearsal: in GitHub, open Actions, then Release, then "Run workflow". This publishes to TestPyPI.
-3. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`. This runs the tests, publishes to PyPI and creates a GitHub release.
+Please follow the [code of conduct](https://github.com/aniru-dh21/reprospec/blob/main/CODE_OF_CONDUCT.md), and report security problems privately as described in the [security policy](https://github.com/aniru-dh21/reprospec/blob/main/SECURITY.md).
 
 ## License
 
