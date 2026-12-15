@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from enum import IntEnum
 
-from reprospec.manifest import Manifest, ManifestError
+from reprospec.manifest import Manifest, ManifestError, printable
 
 
 class Impact(IntEnum):
@@ -515,7 +515,7 @@ def format_text(
         if not shown:
             lines.append("No differences likely to affect results.")
         lines.append(f"Summary: {summary}")
-    return "\n".join(lines) + "\n"
+    return printable("\n".join(lines)) + "\n"
 
 
 def format_json(findings: list[Finding], ref_name: str, test_name: str) -> str:

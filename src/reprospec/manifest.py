@@ -33,6 +33,17 @@ class ManifestError(ValueError):
     """Raised when a manifest file can't be read or understood."""
 
 
+# Control characters (except newline and tab) mapped to "?". Manifests are
+# shared files, so a crafted one could otherwise hide terminal escape codes in
+# a value and rewrite what a report shows.
+_CONTROL = {c: "?" for c in [*range(0x00, 0x09), *range(0x0B, 0x20), 0x7F, *range(0x80, 0xA0)]}
+
+
+def printable(text: str) -> str:
+    """Make text from a manifest safe to print to a terminal."""
+    return text.translate(_CONTROL)
+
+
 def normalize_package_name(name: str) -> str:
     """Normalize a distribution name per PEP 503.
 

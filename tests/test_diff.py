@@ -375,3 +375,12 @@ def test_not_imported_framework_compares_version_only():
     b.frameworks["torch"].version = "2.6.0"
     found = by_field(compare(a, b))
     assert set(f for f in found if f.startswith("frameworks.torch")) == {"frameworks.torch.version"}
+
+
+def test_control_characters_in_a_manifest_are_not_printed():
+    """A crafted manifest must not be able to send terminal escape codes."""
+    b = mac()
+    b.python.packages.append(Package("evil", "1.0\x1b[2J\x1b[31mhidden\r"))
+    text = format_text(compare(mac(), b), "a", "b", show_all=True)
+    assert "\x1b" not in text and "\r" not in text
+    assert "1.0?[2J?[31mhidden?" in text

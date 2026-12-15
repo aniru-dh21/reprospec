@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from reprospec.capture import capture
-from reprospec.manifest import Framework, Manifest, ManifestError
+from reprospec.manifest import Framework, Manifest, ManifestError, printable
 from reprospec.probes.python_env import ProbeError, default_python
 
 
@@ -315,7 +315,7 @@ def format_text(issues: list[Issue], subject: str, show_all: bool = False) -> st
         if hidden:
             summary += f" ({hidden} info hidden; use --all to show)"
         lines.append(f"Summary: {summary}")
-    return "\n".join(lines) + "\n"
+    return printable("\n".join(lines)) + "\n"
 
 
 def format_json(issues: list[Issue], subject: str) -> str:

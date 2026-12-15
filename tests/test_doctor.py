@@ -299,3 +299,10 @@ def test_framework_the_script_never_imported_is_not_a_failure():
     assert "framework-import-failed" not in found
     assert "deterministic-algorithms" not in found  # nothing to judge
     assert "mps-unavailable" not in found
+
+
+def test_control_characters_in_a_manifest_are_not_printed():
+    m = mac()
+    m.frameworks["torch"] = Framework(version="2.5.1\x1b]0;title\x07")  # import failed
+    text = format_text(check(m), "m.json")
+    assert "\x1b" not in text and "\x07" not in text
