@@ -7,7 +7,7 @@ From inside a script:
     reprospec.record("run.json", data="data/train.csv")
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 # Imported after __version__: these modules read it.
 from reprospec.runtime import record, seed_everything  # noqa: E402
