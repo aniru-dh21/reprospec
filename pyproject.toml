@@ -41,7 +41,7 @@ Issues = "https://github.com/aniru-dh21/reprospec/issues"
 Changelog = "https://github.com/aniru-dh21/reprospec/blob/main/CHANGELOG.md"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "numpy"]
+dev = ["pytest>=8", "ruff>=0.6", "numpy", "markdown-it-py[linkify]"]
 
 [tool.hatch.version]
 path = "src/reprospec/__init__.py"
