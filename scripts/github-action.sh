@@ -55,14 +55,9 @@ if [ "$doctor" = "true" ]; then
   doctor_status=$?
   set -e
   echo "$doctor_report"
-  {
-    echo "### doctor"
-    echo
-    echo '```text'
-    echo "$doctor_report"
-    echo '```'
-    echo
-  } >> "$summary"
+  # The job summary gets the Markdown version of the same report.
+  "$reprospec" doctor --manifest "$output" --format markdown --fail-on never >> "$summary"
+  echo >> "$summary"
   if [ "$doctor_status" -ne 0 ]; then
     echo "::error::reprospec doctor found problems at or above '$doctor_fail_on' (see the job summary)"
     failed=1
@@ -75,16 +70,12 @@ if [ -n "$reference" ]; then
   diff_status=$?
   set -e
   echo "$diff_report"
-  {
-    echo "### diff against \`$reference\`"
-    echo
-    echo '```text'
-    echo "$diff_report"
-    echo '```'
-  } >> "$summary"
+  "$reprospec" diff "$reference" "$output" --format markdown --fail-on never >> "$summary"
   if [ "$diff_status" -eq 0 ]; then
     # Exit 0 can still mean lower-impact differences; report what was found.
-    if echo "$diff_report" | grep -q "^No differences.$"; then
+    # A here-string, not a pipe: in pipefail mode, grep -q exiting early can
+    # make "echo | grep -q" fail even when the line matches.
+    if grep -q "^No differences.$" <<< "$diff_report"; then
       echo "diff=same" >> "$outputs"
     else
       echo "diff=different" >> "$outputs"
