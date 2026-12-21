@@ -20,6 +20,17 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from reprospec.manifest import Manifest, ManifestError, printable
+from reprospec.report import (
+    MAX_ROWS,
+    add_format_option,
+    chosen_format,
+    file_label,
+    footer,
+    md_code,
+    md_rich,
+    md_text,
+    summary_table,
+)
 
 
 class Impact(IntEnum):
@@ -540,6 +551,62 @@ def format_json(findings: list[Finding], ref_name: str, test_name: str) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def format_markdown(
+    findings: list[Finding],
+    ref: Manifest,
+    test: Manifest,
+    ref_name: str,
+    test_name: str,
+) -> str:
+    """A report to paste into a GitHub issue: a summary of both environments,
+    then the differences, with low-impact ones collapsed."""
+    a, b = file_label(ref_name), file_label(test_name)
+    counts = Counter(f.impact for f in findings)
+    lines = ["### Environment comparison", ""]
+    if findings:
+        summary = ", ".join(
+            f"{counts[level]} {level.label}"
+            for level in sorted(Impact, reverse=True)
+            if counts[level]
+        )
+        lines.append(f"**{summary}** between {md_code(a)} (reference) and {md_code(b)}.")
+    else:
+        lines.append(f"No differences between {md_code(a)} and {md_code(b)}.")
+    lines += ["", summary_table([(a, ref), (b, test)]), ""]
+
+    def table(rows: list[Finding]) -> list[str]:
+        out = [
+            f"| Impact | What differs | {md_text(a)} | {md_text(b)} | Why it matters |",
+            "|---|---|---|---|---|",
+        ]
+        for f in rows[:MAX_ROWS]:
+            impact = f"**{f.impact.label}**" if f.impact >= Impact.HIGH else f.impact.label
+            out.append(
+                f"| {impact} | {md_code(f.field)} | {md_code(f.reference)} "
+                f"| {md_code(f.test)} | {md_rich(f.note)} |"
+            )
+        if len(rows) > MAX_ROWS:
+            out += ["", f"...and {len(rows) - MAX_ROWS} more. Run `reprospec diff --all` for all."]
+        return out
+
+    important = [f for f in findings if f.impact > Impact.LOW]
+    low = [f for f in findings if f.impact == Impact.LOW]
+    if important:
+        lines += ["#### Differences that can change results", "", *table(important), ""]
+    if low:
+        lines += [
+            "<details>",
+            f"<summary>{len(low)} low-impact difference{'s' if len(low) != 1 else ''}</summary>",
+            "",
+            *table(low),
+            "",
+            "</details>",
+            "",
+        ]
+    lines.append(footer("reprospec diff --format markdown"))
+    return "\n".join(lines) + "\n"
+
+
 # --- command line -------------------------------------------------------------------
 
 _FAIL_LEVELS = {level.label: level for level in Impact}
@@ -558,7 +625,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument("reference", help="the manifest to compare against (e.g. the good run)")
     parser.add_argument("test", help="the manifest to check (e.g. the run that differs)")
     parser.add_argument("-a", "--all", action="store_true", help="also show low-impact differences")
-    parser.add_argument("--json", action="store_true", help="print the findings as JSON")
+    add_format_option(parser)
     parser.add_argument(
         "--fail-on",
         choices=[*sorted(_FAIL_LEVELS, key=lambda k: -_FAIL_LEVELS[k]), "never"],
@@ -576,9 +643,16 @@ def run(args: argparse.Namespace) -> int:
         print(f"reprospec: error: {e}", file=sys.stderr)
         return 2
 
+    output = chosen_format(args)
+    if output is None:
+        print("reprospec: error: --json can't be combined with --format markdown", file=sys.stderr)
+        return 2
+
     findings = compare(ref, test)
-    if args.json:
+    if output == "json":
         sys.stdout.write(format_json(findings, args.reference, args.test))
+    elif output == "markdown":
+        sys.stdout.write(format_markdown(findings, ref, test, args.reference, args.test))
     else:
         sys.stdout.write(format_text(findings, args.reference, args.test, args.all))
 
