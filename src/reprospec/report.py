@@ -2,7 +2,7 @@
 
 These reports are made to be pasted into GitHub issues, and their values come
 from manifest files that may have been written by someone else. So every value
-is escaped: is must not be able to break a table, start a link, or @mention
+is escaped: it must not be able to break a table, start a link, or @mention
 (and so notify) anyone.
 """
 
@@ -14,7 +14,7 @@ from pathlib import PurePath
 from reprospec import __version__
 from reprospec.manifest import Manifest, printable
 
-PROJECT_URL = "https://github.com/aniru-dh21/reprospec.git"
+PROJECT_URL = "https://github.com/aniru-dh21/reprospec"
 
 _ZERO_WIDTH_SPACE = "\u200b"
 # Characters that could start formatting, a link, HTML or a new table cell
@@ -28,8 +28,7 @@ def _one_line(value: object) -> str:
 
 def md_text(value: object) -> str:
     """Plain text that renders exactly as written: no formatting, no links,
-    no @mentions, and safe inside a table cell.
-    """
+    no @mentions, and safe inside a table cell."""
     text = _MARKDOWN_SPECIAL.sub(r"\\\1", _one_line(value))
     # A zero-width space after @ keeps GitHub from turning @name into a mention.
     return text.replace("@", "@" + _ZERO_WIDTH_SPACE)
@@ -43,7 +42,7 @@ def md_code(value: object) -> str:
     text = _one_line(value)
     if not text:
         return "-"
-    # Inside a table, a pipe ends the cell even in code; GitGub accepts \| there.
+    # Inside a table, a pipe ends the cell even in code; GitHub accepts \| there.
     text = text.replace("|", "\\|")
     longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
     fence = "`" * (longest + 1)
@@ -61,15 +60,18 @@ def md_rich(text: str) -> str:
     parts = re.split(r"`([^`]*)`", _one_line(text))
     return "".join(md_code(p) if i % 2 else md_text(p) for i, p in enumerate(parts))
 
+
 def file_label(path: str) -> str:
     """Just the file name, so reports don't reveal folders or usernames."""
     return PurePath(path).name or path
+
 
 def footer(command: str) -> str:
     return (
         f"<sub>Generated with [reprospec]({PROJECT_URL}) {md_text(__version__)}: "
         f"<code>{command}</code></sub>"
     )
+
 
 def summary_rows(manifest: Manifest) -> list[tuple[str, str]]:
     """The facts a maintainer asks for first, as (label, value) pairs."""
@@ -93,6 +95,33 @@ def summary_rows(manifest: Manifest) -> list[tuple[str, str]]:
     rows.append(("Recorded by", "record() in a script" if manifest.is_runtime else "capture"))
     return rows
 
+
+def summary_table(manifests: list[tuple[str, Manifest]]) -> str:
+    """One column per manifest; rows where any of them has a value."""
+    lookup = [dict(summary_rows(m)) for _, m in manifests]
+    labels = [label for label in _ROW_ORDER if any(label in values for values in lookup)]
+    header = "| | " + " | ".join(md_text(name) for name, _ in manifests) + " |"
+    lines = [header, "|---" * (len(manifests) + 1) + "|"]
+    for label in labels:
+        cells = [md_text(values.get(label, "")) or "-" for values in lookup]
+        lines.append(f"| **{label}** | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+_ROW_ORDER = (
+    "OS",
+    "CPU",
+    "Accelerator",
+    "NVIDIA driver",
+    "Python",
+    "PyTorch",
+    "TensorFlow",
+    "JAX",
+    "NumPy",
+    "Recorded by",
+)
+
+
 def _accelerator(m: Manifest) -> str:
     acc = m.accelerator
     if acc.backend == "cpu" or not acc.devices:
@@ -102,6 +131,7 @@ def _accelerator(m: Manifest) -> str:
         counts[device.name] = counts.get(device.name, 0) + 1
     devices = ", ".join(f"{n}x {name}" if n > 1 else name for name, n in counts.items())
     return f"{acc.backend}: {devices}"
+
 
 def _framework(m: Manifest, key: str) -> str:
     fw = m.frameworks[key]
@@ -117,3 +147,27 @@ def _framework(m: Manifest, key: str) -> str:
     if key == "numpy" and fw.build.get("blas"):
         details.append(fw.build["blas"])
     return f"{fw.version} ({', '.join(details)})" if details else fw.version
+
+
+# --- shared command-line options ----------------------------------------------------
+
+FORMATS = ("text", "json", "markdown")
+MAX_ROWS = 100  # per collapsed section; GitHub issues are limited to 65,536 characters
+
+
+def add_format_option(parser) -> None:
+    parser.add_argument(
+        "--format",
+        choices=FORMATS,
+        default="text",
+        help="output format: text (default), json, or markdown to paste into a GitHub issue",
+    )
+    # Older spelling of --format json, kept so existing scripts keep working.
+    parser.add_argument("--json", action="store_true", help="same as --format json")
+
+
+def chosen_format(args) -> str | None:
+    """The format the user asked for, or None if --json contradicts --format."""
+    if args.json:
+        return "json" if args.format in ("text", "json") else None
+    return args.format
