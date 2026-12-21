@@ -24,6 +24,16 @@ from enum import IntEnum
 from reprospec.capture import capture
 from reprospec.manifest import Framework, Manifest, ManifestError, printable
 from reprospec.probes.python_env import ProbeError, default_python
+from reprospec.report import (
+    MAX_ROWS,
+    add_format_option,
+    chosen_format,
+    file_label,
+    footer,
+    md_code,
+    md_rich,
+    summary_table,
+)
 
 
 class Severity(IntEnum):
@@ -331,6 +341,49 @@ def format_json(issues: list[Issue], subject: str) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def format_markdown(issues: list[Issue], manifest: Manifest, label: str) -> str:
+    """A report to paste into a GitHub issue: what the environment is, and
+    what's wrong with it. Info notes are collapsed."""
+    counts = Counter(i.severity for i in issues)
+    problems = [i for i in issues if i.severity > Severity.INFO]
+    notes = [i for i in issues if i.severity == Severity.INFO]
+    lines = ["### Environment report", ""]
+    if problems:
+        summary = ", ".join(
+            f"{counts[s]} {s.label}{'' if counts[s] == 1 else 's'}"
+            for s in (Severity.ERROR, Severity.WARNING)
+            if counts[s]
+        )
+        lines.append(f"**{summary}** found by `reprospec doctor`.")
+    else:
+        lines.append("No problems found by `reprospec doctor`.")
+    lines += ["", summary_table([(label, manifest)]), ""]
+
+    def table(rows: list[Issue]) -> list[str]:
+        out = ["| Severity | Check | Problem | Fix |", "|---|---|---|---|"]
+        for i in rows[:MAX_ROWS]:
+            severity = f"**{i.severity.label}**" if i.severity > Severity.INFO else i.severity.label
+            out.append(
+                f"| {severity} | {md_code(i.id)} | {md_rich(i.message)} | {md_rich(i.fix)} |"
+            )
+        return out
+
+    if problems:
+        lines += ["#### Problems", "", *table(problems), ""]
+    if notes:
+        lines += [
+            "<details>",
+            f"<summary>{len(notes)} note{'s' if len(notes) != 1 else ''}</summary>",
+            "",
+            *table(notes),
+            "",
+            "</details>",
+            "",
+        ]
+    lines.append(footer("reprospec doctor --format markdown"))
+    return "\n".join(lines) + "\n"
+
+
 def describe(m: Manifest) -> str:
     py = m.python
     return f"{py.executable} (Python {py.version}, {py.arch}, {m.accelerator.backend})"
@@ -362,7 +415,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--manifest", metavar="FILE", help="check a saved manifest instead of this machine"
     )
     parser.add_argument("-a", "--all", action="store_true", help="also show info-level notes")
-    parser.add_argument("--json", action="store_true", help="print the issues as JSON")
+    add_format_option(parser)
     parser.add_argument(
         "--ignore",
         metavar="ID",
@@ -380,6 +433,10 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    output = chosen_format(args)
+    if output is None:
+        print("reprospec: error: --json can't be combined with --format markdown", file=sys.stderr)
+        return 2
     try:
         if args.manifest:
             manifest = Manifest.load(args.manifest)
@@ -393,8 +450,11 @@ def run(args: argparse.Namespace) -> int:
 
     issues = check(manifest, frozenset(args.ignore))
     subject = args.manifest or describe(manifest)
-    if args.json:
+    if output == "json":
         sys.stdout.write(format_json(issues, subject))
+    elif output == "markdown":
+        label = file_label(args.manifest) if args.manifest else "This environment"
+        sys.stdout.write(format_markdown(issues, manifest, label))
     else:
         sys.stdout.write(format_text(issues, subject, args.all))
 
