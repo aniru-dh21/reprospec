@@ -44,6 +44,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: report
+    attributes:
+      label: Environment report
+      description: The output of `reprospec doctor --format markdown`, run in the environment where the problem happens.
+  - type: textarea
     id: manifest
     attributes:
       label: Manifest (optional)
